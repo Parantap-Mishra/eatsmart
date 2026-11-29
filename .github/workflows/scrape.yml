@@ -1,13 +1,15 @@
-# Every night: test the scraper, scrape today's UIUC menus into Supabase,
-# and delete menus older than 7 days. Also runnable by hand from the
+# Every evening: test the scraper, scrape TODAY + TOMORROW's UIUC menus into
+# Supabase, and delete menus older than 7 days. Also runnable by hand from the
 # GitHub "Actions" tab ("Run workflow").
 name: Daily menu scrape
 
 on:
   schedule:
-    # GitHub cron is UTC. 06:15 UTC = 12:15 AM Champaign in winter (CST),
-    # 1:15 AM in summer (CDT). Always after local midnight, so "today" is right.
-    - cron: '15 6 * * *'
+    # GitHub cron is UTC, and scheduled runs can start HOURS late (we've seen
+    # 8-12 h). 23:00 UTC = 5 PM Champaign in winter (CST), 6 PM in summer (CDT).
+    # Even 12 h late, tomorrow's menu is in before 7 AM breakfast. If a late run
+    # lands after midnight, its "today" is the day we needed, so it's still covered.
+    - cron: '0 23 * * *'
   workflow_dispatch: {}
 
 # Never run two scrapes at once (e.g. a manual run during the nightly one).

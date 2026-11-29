@@ -34,6 +34,13 @@ export function splitMeals(menus: Map<string, MenuItem[]>, hallHours: HoursRow[]
   return { meals, allDay, usedFallback };
 }
 
+/** "2026-11-30" + 1 -> "2026-12-01" (calendar math in UTC, so no DST surprises). */
+export function addDays(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 export type HallState = 'open' | 'closed' | 'broken';
 
 /**

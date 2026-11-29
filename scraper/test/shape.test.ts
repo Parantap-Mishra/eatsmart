@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hallState, splitMeals } from '../src/shape.js';
+import { addDays, hallState, splitMeals } from '../src/shape.js';
 import type { HoursRow } from '../src/parse.js';
 import type { MenuItem } from '../src/types.js';
 
@@ -70,5 +70,14 @@ describe('hallState', () => {
   });
   it('is broken when UIUC lists hours but we found no food', () => {
     expect(hallState(0, someHours)).toBe('broken');
+  });
+});
+
+describe('addDays', () => {
+  it('moves to the next day across month, year and DST boundaries', () => {
+    expect(addDays('2026-11-30', 1)).toBe('2026-12-01');
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDays('2027-03-13', 1)).toBe('2027-03-14'); // US DST starts 2027-03-14
+    expect(addDays('2027-11-06', 1)).toBe('2027-11-07'); // US DST ends 2027-11-07
   });
 });
