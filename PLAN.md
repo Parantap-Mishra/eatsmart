@@ -18,6 +18,7 @@
 - 2026-11-19: Supabase set up (free plan, org "EatSmart", project "EatSmart"). Tables from `supabase/migrations/0001_menus.sql` (pasted into the SQL Editor). The scraper now saves each day to Supabase as well as JSON. First save: 4 halls, 418 dishes, 1,094 menu items, 12 meal hours, 2 min (all labels cached). 27 tests.
 - 2026-11-19: Nightly GitHub Actions job (`.github/workflows/scrape.yml`): runs at 06:15 UTC (12:15 AM CST / 1:15 AM CDT) plus a manual "Run workflow" button. Runs tests, scrapes into Supabase, deletes menus older than 7 days. Secrets `SUPABASE_URL` + `SUPABASE_SECRET_KEY` set with `gh secret set -f scraper/.env`. First run: green in 2 min 10 s, 1,090 menu items. 30 tests.
 - 2026-11-29: Batch-sized labels fixed (`scraper/src/portion.ts`, migration `0002_dish_portions.sql`). Each dish has `nutrition_status` ok / scaled / estimated / suspect, plus `portion_label`, `portion_grams` and `batch_grams`. `npm run backfill-portions [-- --apply]` re-checks stored dishes: 16 fixed, 0 dishes over 1,500 kcal left. The scraper also tells "closed" (break) from "broken", and takes an optional date (`npm run scrape -- 2026-11-30`). 47 tests.
+- 2026-11-29: Nightly job moved to the evening (23:00 UTC = 5 PM CST / 6 PM CDT), scraping **today + tomorrow** by default. GitHub run: green in 2 min 14 s, 117 requests. Nov 29 was saved as closed (break), Nov 30 with 1,103 items. 48 tests.
 
 ## UIUC data sources
 **1. Menus + hours: `web.housing.illinois.edu/diningmenus`** (UIUC's own site, JSON API)
@@ -37,17 +38,16 @@
 **What we actually use (2026-11-10):** NetNutrition (source 2) for everything: halls, stations, meals, items, allergen and diet tags, serving sizes and nutrition. The UIUC page (source 1) is used only for the hours table. Source 1's menu API returns an empty response to non-browser clients, and we don't fake a browser (see Decisions). Nutrition labels are cached by item name + serving size, so repeat items cost no requests.
 
 ## Next
-1. Fix the late nightly scrape: GitHub started the 06:15 UTC job 8–12 hours late every day (it ran at ~9–11 AM Champaign), so breakfast isn't in the database until mid-morning. Idea: run in the evening and scrape tomorrow (plus today again), since menus are published ~3 weeks ahead.
-2. App: browse today's menu by hall. Show estimated portions as "≈ … · estimated".
-3. App: profile onboarding (sex, age, height, weight, activity, optional body fat %, goal + rate, dietary restrictions and allergies), then calorie and macro targets (see Decisions), with unit tests. Let the user override the targets, for example by typing in their own maintenance calories.
-4. App: daily recommender, split per meal ("Lunch at ISR: 1.5 servings grilled chicken, 1 cup rice, ~45g protein"). Picks the open hall that best hits the targets. If several are close, show them as options to choose from. Portions in servings, not grams. Respects dietary restrictions. Prefers exactly-labeled dishes over `estimated` ones when close, and never uses `suspect`. Users can change an estimated portion ("this pizza is cut into 10"): nutrition = per-gram density × new grams, saved per user. Unit tests.
-5. App: enter meal plan by hand (swipes and dining dollars left), then budget-aware suggestions.
-6. Later: "I'm at this hall no matter what, what do I eat?" mode. The user picks the hall and the app gives the best meal there.
-7. Later: off-plan logging. The user logs what they actually ate when they didn't follow the plan, and it counts toward the day's calories and macros (the remaining meals adjust).
-8. Later: learn real maintenance over time from "I ate this" logs plus weekly weigh-ins, like MacroFactor.
-9. Later: health guardrails (calorie floor, no extreme deficits, no shame-based wording).
-10. Later: pick the final app name, then rename the app, repo and store listing. EatSmart is a placeholder, and UIUC's own nutrition site is already called "EatSmart", so we can't keep it.
-11. Later: legal considerations. It's a health-related app, so think about protection if the advice or data is wrong (e.g. bad nutrition numbers, allergy mistakes). Exactly what to add is still to be decided.
+1. App: browse today's menu by hall. Show estimated portions as "≈ … · estimated".
+2. App: profile onboarding (sex, age, height, weight, activity, optional body fat %, goal + rate, dietary restrictions and allergies), then calorie and macro targets (see Decisions), with unit tests. Let the user override the targets, for example by typing in their own maintenance calories.
+3. App: daily recommender, split per meal ("Lunch at ISR: 1.5 servings grilled chicken, 1 cup rice, ~45g protein"). Picks the open hall that best hits the targets. If several are close, show them as options to choose from. Portions in servings, not grams. Respects dietary restrictions. Prefers exactly-labeled dishes over `estimated` ones when close, and never uses `suspect`. Users can change an estimated portion ("this pizza is cut into 10"): nutrition = per-gram density × new grams, saved per user. Unit tests.
+4. App: enter meal plan by hand (swipes and dining dollars left), then budget-aware suggestions.
+5. Later: "I'm at this hall no matter what, what do I eat?" mode. The user picks the hall and the app gives the best meal there.
+6. Later: off-plan logging. The user logs what they actually ate when they didn't follow the plan, and it counts toward the day's calories and macros (the remaining meals adjust).
+7. Later: learn real maintenance over time from "I ate this" logs plus weekly weigh-ins, like MacroFactor.
+8. Later: health guardrails (calorie floor, no extreme deficits, no shame-based wording).
+9. Later: pick the final app name, then rename the app, repo and store listing. EatSmart is a placeholder, and UIUC's own nutrition site is already called "EatSmart", so we can't keep it.
+10. Later: legal considerations. It's a health-related app, so think about protection if the advice or data is wrong (e.g. bad nutrition numbers, allergy mistakes). Exactly what to add is still to be decided.
 
 ## Decisions
 - 2026-11-10: **Expo (React Native + TypeScript)** for the app. One codebase for Android and iOS, I can test on my Android phone with Expo Go, and EAS can build for both stores without a Mac. *Alternatives:* Flutter (would mean learning Dart), native Kotlin and Swift (two codebases).
@@ -80,7 +80,13 @@
   - Users' food logs are kept forever, so people can see how their eating habits changed.
   - Logs must be self-contained: dish ID + servings + a copy of the calories and macros at the time eaten. They never point at `menu_items`, so deleting old menus can't break history.
   - *Alternative:* keep 60 days or everything. Storage isn't the issue (~150 KB/day), but nothing needs menus older than a week once logs are self-contained.
-- 2026-11-19: **Nightly scrape on GitHub Actions** at 06:15 UTC, so it's after local midnight in both CST and CDT and "today" is always right. Tests run first, so broken parsing never writes to the database. It fails loudly if the secrets are missing. Note: GitHub pauses schedules in public repos after 60 days without commits, so re-enable it in the Actions tab if that happens. *Alternatives:* Supabase cron + Edge Function (would mean porting the scraper to Deno), a cron job on my PC (has to be on).
+- 2026-11-29 (replaces the 06:15 UTC plan): **Nightly scrape on GitHub Actions in the evening, for today + tomorrow.** It runs at 23:00 UTC because GitHub can start scheduled jobs 8–12 h late.
+  - **Tomorrow** is the main job: it's ready before 7 AM breakfast even when the run is 12 h late.
+  - **Today** is insurance: if a late run crosses midnight, its "tomorrow" skips a day, and "today" is exactly that day. When the run is on time, it also catches same-day menu changes.
+  - One menu-list request per station covers both dates, so it costs ~1.6× the requests, not 2×.
+  - Each date is checked and saved on its own.
+  - *Alternative:* tomorrow only (~40% fewer requests, but a very late run leaves a day with no menu). Drop "today" first if UIUC ever asks us to scrape less.
+- 2026-11-19: **Nightly scrape on GitHub Actions.** Tests run first, so broken parsing never writes to the database. It fails loudly if the secrets are missing. Note: GitHub pauses schedules in public repos after 60 days without commits, so re-enable it in the Actions tab if that happens. *Alternatives:* Supabase cron + Edge Function (would mean porting the scraper to Deno), a cron job on my PC (has to be on).
 - 2026-11-29: **Batch-sized labels get honest portions, not dropped** (the user's idea: estimate a sensible portion, label it clearly, and let users adjust it). A label's per-gram numbers are exact, and only the portion is missing. Rules, in order, applied only when a "serving" is over 1,500 kcal or 1 kg:
   - a count ("460 EA") → divide, `scaled`
   - a pack of single servings ("40/4oz") → 1 unit, `scaled`
@@ -105,5 +111,5 @@
 - 2026-11-19: The scraper got 404 "Invalid path specified in request URL" from Supabase. **Why:** `SUPABASE_URL` was set to the "API URL" (`…supabase.co/rest/v1/`), and supabase-js adds `/rest/v1` again. **Fix:** `connect()` keeps only the URL origin, so both forms work.
 - 2026-11-19: Some UIUC dishes list nutrition for a whole batch (tortillas "460 EA" = 50,950 kcal, a whole pizza). **Why:** UIUC data entry. **Fix (2026-11-29):** `portion.ts` + backfill. It was 16 dishes, not the 3 I first counted: I'd only checked the first day's data.
 - 2026-11-29: Nightly runs from 11-22 to 11-29 saved 0 items. **Why:** UIUC Fall Break, when all 4 halls were closed (only retail had hours). Not a bug, but the log couldn't tell "closed" from "broken". **Fix:** `hallState()` checks the hours table, as above.
-- 2026-11-29: The nightly job runs 8–12 hours late (scheduled 06:15 UTC, started ~14:30–18:10 UTC). **Why:** GitHub's scheduled runs are best-effort, and delays can be hours, not the 5–30 min I first claimed. **Fix:** open, see Next item 1.
+- 2026-11-29: The nightly job runs 8–12 hours late (scheduled 06:15 UTC, started ~14:30–18:10 UTC). **Why:** GitHub's scheduled runs are best-effort, and delays can be hours, not the 5–30 min I first claimed. **Fix (2026-11-29):** run in the evening and scrape today + tomorrow (see Decisions).
 - 2026-11-10: `tsc --noEmit` fails on the fresh Expo template (CSS module and `global.css` types missing, a ref type error in `app-tabs.web.tsx`). **Why:** the CSS typings come from `expo-env.d.ts`, which is only generated on the first `expo start`, and the ref error is an upstream template issue in a web-only file. **Fix:** open. Re-check after the first `expo start`, and the starter screens get replaced with real ones anyway.
