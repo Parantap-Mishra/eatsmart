@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { splitMeals } from '../src/shape.js';
+import { hallState, splitMeals } from '../src/shape.js';
 import type { HoursRow } from '../src/parse.js';
 import type { MenuItem } from '../src/types.js';
 
 const item = (name: string, station: string): MenuItem => ({
-  name, station, course: '', servingSize: '1 each', traits: [], nutrition: null,
+  name, station, course: '', servingSize: '1 each', traits: [], nutrition: null, portion: null,
 });
 
 // Shaped like ISR on 2026-11-10: real meals come from several stations,
@@ -57,5 +57,18 @@ describe('splitMeals', () => {
       ['Dinner', null],
     ]);
     expect(allDay.map((s) => s.section)).toEqual(['Salad Bar', 'Cereal']);
+  });
+});
+
+describe('hallState', () => {
+  const someHours: HoursRow[] = [{ hoursId: 3, meal: 'Lunch', start: '10:30', end: '14:00' }];
+  it('is open when we found food', () => {
+    expect(hallState(120, someHours)).toBe('open');
+  });
+  it('is closed when there is no food and no hours (break, like Fall Break 2026-11-22..29)', () => {
+    expect(hallState(0, [])).toBe('closed');
+  });
+  it('is broken when UIUC lists hours but we found no food', () => {
+    expect(hallState(0, someHours)).toBe('broken');
   });
 });

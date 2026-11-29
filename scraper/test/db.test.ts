@@ -8,6 +8,7 @@ const nutrition: Nutrition = {
 };
 const burger = (station: string, n: Nutrition | null = nutrition): MenuItem => ({
   name: 'Halal Beef Burger', station, course: 'Entrees', servingSize: 'Each', traits: ['Halal'], nutrition: n,
+  portion: n ? { status: 'ok', label: null, grams: 113, batchGrams: null } : null,
 });
 
 const day: DayMenu = {
@@ -68,6 +69,15 @@ describe('dish row mapping', () => {
   it('turns Postgres numeric strings back into numbers', () => {
     const row = { ...toDishRow(burger('Grillworks')), calories: '310' as unknown as number };
     expect(fromDishRow(row).calories).toBe(310);
+  });
+  it('stores portion info for re-portioned dishes', () => {
+    const pizzaSlice: MenuItem = {
+      ...burger('Saporito Pizza'), name: 'Margherita Pizza',
+      portion: { status: 'estimated', label: '≈ 1 slice (1/8 pizza)', grams: 156.9, batchGrams: 1255 },
+    };
+    expect(toDishRow(pizzaSlice)).toMatchObject({
+      nutrition_status: 'estimated', portion_label: '≈ 1 slice (1/8 pizza)', portion_grams: 156.9, batch_grams: 1255,
+    });
   });
   it('keeps the menu serving size when there is no nutrition label', () => {
     expect(toDishRow(burger('Grillworks', null))).toMatchObject({ serving_size: 'Each', calories: null });

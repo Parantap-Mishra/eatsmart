@@ -34,6 +34,17 @@ export function splitMeals(menus: Map<string, MenuItem[]>, hallHours: HoursRow[]
   return { meals, allDay, usedFallback };
 }
 
+export type HallState = 'open' | 'closed' | 'broken';
+
+/**
+ * Tells a closed hall (break, holiday: no hours AND no food) apart from a
+ * broken scrape (UIUC says it's open, but we found no food: site changed?).
+ */
+export function hallState(itemCount: number, hallHours: HoursRow[]): HallState {
+  if (itemCount > 0) return 'open';
+  return hallHours.length === 0 ? 'closed' : 'broken';
+}
+
 /** One dish = one item at one serving size. Used for the nutrition cache and the dishes table. */
 export function dishKey(name: string, servingSize: string): string {
   return `${normalizeName(name)}|${servingSize.trim().toLowerCase()}`;

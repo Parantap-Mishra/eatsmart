@@ -20,7 +20,16 @@ export interface MenuItem {
   course: string; // e.g. "Entrees", "Starches"
   servingSize: string; // as listed on the menu row, e.g. "1/2 Cup"
   traits: string[]; // allergens + diet tags, e.g. ["Soy", "Vegan"]
-  nutrition: Nutrition | null;
+  nutrition: Nutrition | null; // for ONE portion (see portion)
+  portion: PortionInfo | null; // null when there's no nutrition
+}
+
+/** How the portion was decided. See src/portion.ts. */
+export interface PortionInfo {
+  status: 'ok' | 'scaled' | 'estimated' | 'suspect';
+  label: string | null; // "≈ 1 slice (1/8 pizza)"
+  grams: number | null;
+  batchGrams: number | null;
 }
 
 export interface MealPeriod {

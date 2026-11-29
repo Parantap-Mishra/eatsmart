@@ -15,7 +15,8 @@ import { connect, deleteOldMenus, loadKnownNutrition, saveDay } from './db.js';
 
 /** Daily menus older than this are deleted (food logs, later, are kept forever). */
 const KEEP_MENU_DAYS = 7;
-import { dishKey, splitMeals } from './shape.js';
+import { dishKey, hallState, splitMeals } from './shape.js';
+import { toPortion } from './portion.js';
 import type { DayMenu, HallMenu, MenuItem, Nutrition } from './types.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -38,7 +39,9 @@ function saveJson(file: string, data: unknown) {
 
 async function main() {
   const started = Date.now();
-  const date = todayInChampaign();
+  // Optional date: `npm run scrape -- 2026-11-30` (menus are published ~3 weeks ahead).
+  const date = process.argv[2] ?? todayInChampaign();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Date must look like 2026-11-30, got "${date}"`);
   const session = new PoliteSession();
   const cache = loadCache();
   const db = connect();
@@ -50,6 +53,7 @@ async function main() {
   } else {
     console.log('(No SUPABASE_URL / SUPABASE_SECRET_KEY in scraper/.env: writing JSON only.)');
   }
+  const portionNotes = new Map<string, string>(); // batch-sized labels we re-portioned
   let labelsFetched = 0;
   let labelsCached = 0;
   const nn = (path: string, form: Record<string, number>) =>
@@ -67,6 +71,8 @@ async function main() {
   await session.get(NETNUTRITION_BASE); // starts the NetNutrition session (cookies)
 
   const halls: HallMenu[] = [];
+  const closed: string[] = [];
+  const broken: string[] = [];
   for (const hall of HALLS) {
     const menusByName = new Map<string, MenuItem[]>();
     const stations = parseChildUnits((await nn('Unit/SelectUnitFromUnitsList', { unitOid: hall.nnUnitOid })).childUnitsPanel ?? '');
@@ -91,21 +97,55 @@ async function main() {
             }
           }
           if (!menusByName.has(meal)) menusByName.set(meal, []);
+          // The cache keeps the raw label; the portion is recomputed every run.
+          const p = nutrition ? toPortion(row.name, nutrition) : null;
+          if (p && p.status !== 'ok' && !portionNotes.has(key)) {
+            portionNotes.set(key, `${p.status}: "${row.name}" [${nutrition!.servingSize}] -> ${p.label ?? 'not usable'}`);
+          }
           menusByName.get(meal)!.push({
             name: row.name, station: station.name, course: row.course,
-            servingSize: row.servingSize, traits: row.traits, nutrition,
+            servingSize: row.servingSize, traits: row.traits,
+            nutrition: p?.nutrition ?? null,
+            portion: p ? { status: p.status, label: p.label, grams: p.grams, batchGrams: p.batchGrams } : null,
           });
         }
       }
     }
     saveJson(CACHE_FILE, cache); // save progress after every hall
 
-    const { meals, allDay, usedFallback } = splitMeals(menusByName, hours.filter((h) => h.hoursId === hall.hoursId));
+    const hallHours = hours.filter((h) => h.hoursId === hall.hoursId);
+    const itemCount = [...menusByName.values()].reduce((n, list) => n + list.length, 0);
+    const state = hallState(itemCount, hallHours);
+    if (state === 'closed') {
+      closed.push(hall.name);
+      console.log(`  ${hall.name}: closed on ${date} (no hours, no menu)`);
+      continue;
+    }
+    if (state === 'broken') {
+      broken.push(hall.name);
+      console.warn(`  ! ${hall.name}: UIUC lists hours for ${date} but we found no food. Did the site change?`);
+      continue;
+    }
+    const { meals, allDay, usedFallback } = splitMeals(menusByName, hallHours);
     if (usedFallback) console.warn(`  ! no hours for ${hall.name}; guessed all-day items by station name`);
     halls.push({ id: hall.id, name: hall.name, meals, allDay });
     const items = [...meals, ...allDay].flatMap((m) => m.items);
     const withNutrition = items.filter((i) => i.nutrition).length;
     console.log(`  ${hall.name}: ${meals.map((m) => `${m.meal} ${m.items.length}`).join(', ') || 'no meals'}, all-day ${allDay.reduce((n, s) => n + s.items.length, 0)} (${withNutrition}/${items.length} with nutrition)`);
+  }
+
+  if (broken.length) {
+    // Don't save: a broken scrape must not wipe a good day's menu.
+    throw new Error(`Found no food at ${broken.join(', ')} even though UIUC lists hours for ${date}. Nothing was saved.`);
+  }
+  if (!hours.length && !halls.length) {
+    throw new Error(`No food anywhere AND the hours page was unavailable, so we can't tell "closed" from "broken". Nothing was saved.`);
+  }
+  if (closed.length === HALLS.length) console.log(`\nAll dining halls are closed on ${date} (break/holiday). Saving an empty day.`);
+
+  if (portionNotes.size) {
+    console.log(`\nBatch-sized labels re-portioned (${portionNotes.size}):`);
+    for (const note of portionNotes.values()) console.log(`  ${note}`);
   }
 
   const out: DayMenu = { date, scrapedAt: new Date().toISOString(), source: NETNUTRITION_BASE, halls };

@@ -11,7 +11,7 @@
 - Run: `cd mobile && npx expo start`, then scan the QR code with Expo Go on Android (or press `a` for an emulator)
 - Lint and typecheck: `cd mobile && npx expo lint && npx tsc --noEmit`
 - Test (app): not set up yet (add jest-expo with the first logic module)
-- Scraper: `cd scraper && npm install`, then `npm run scrape` (writes `output/menu-YYYY-MM-DD.json`, plus Supabase if `scraper/.env` has `SUPABASE_URL` + `SUPABASE_SECRET_KEY`), `npm test`, `npm run typecheck`
+- Scraper: `cd scraper && npm install`, then `npm run scrape [-- YYYY-MM-DD]` (writes `output/menu-YYYY-MM-DD.json`, plus Supabase if `scraper/.env` has `SUPABASE_URL` + `SUPABASE_SECRET_KEY`), `npm test`, `npm run typecheck`
 - Database changes: add a new numbered SQL file in `supabase/migrations/`, and I paste it into the Supabase SQL Editor. Never edit an applied migration.
 - Expo-specific guidance lives in `mobile/AGENTS.md`. Follow it, and check the docs for the installed SDK version instead of relying on memory.
 

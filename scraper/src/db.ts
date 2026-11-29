@@ -33,11 +33,20 @@ export interface DishRow {
   sugars_g: number | null;
   cholesterol_mg: number | null;
   sodium_mg: number | null;
+  nutrition_status: 'ok' | 'scaled' | 'estimated' | 'suspect';
+  portion_label: string | null;
+  portion_grams: number | null;
+  batch_grams: number | null;
 }
 
 export function toDishRow(item: MenuItem): DishRow {
   const n = item.nutrition;
+  const p = item.portion;
   return {
+    nutrition_status: p?.status ?? 'ok',
+    portion_label: p?.label ?? null,
+    portion_grams: p?.grams ?? null,
+    batch_grams: p?.batchGrams ?? null,
     key: dishKey(item.name, item.servingSize),
     name: item.name,
     serving_size: n?.servingSize || item.servingSize,
@@ -124,11 +133,16 @@ export function buildRows(day: DayMenu) {
   return { dishes: [...dishes.values()], menu: [...menu.values()], hours };
 }
 
-/** Every dish we already know, so the scraper skips fetching their labels. */
+/**
+ * Every dish we already know, so the scraper skips fetching their labels.
+ * Only 'ok' dishes: their stored numbers ARE the raw label. Re-portioned
+ * dishes store per-portion numbers, so their (few) labels get re-fetched.
+ */
 export async function loadKnownNutrition(db: SupabaseClient): Promise<Record<string, Nutrition>> {
   const out: Record<string, Nutrition> = {};
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await db.from('dishes').select('*').not('calories', 'is', null).range(from, from + 999);
+    const { data, error } = await db.from('dishes').select('*')
+      .not('calories', 'is', null).eq('nutrition_status', 'ok').range(from, from + 999);
     if (error) throw new Error(`Supabase: reading dishes failed: ${error.message}`);
     for (const r of data as DishRow[]) out[r.key] = fromDishRow(r);
     if (data.length < 1000) return out;
