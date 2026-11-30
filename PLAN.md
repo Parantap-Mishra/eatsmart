@@ -19,6 +19,7 @@
 - 2026-11-19: Nightly GitHub Actions job (`.github/workflows/scrape.yml`): runs at 06:15 UTC (12:15 AM CST / 1:15 AM CDT) plus a manual "Run workflow" button. Runs tests, scrapes into Supabase, deletes menus older than 7 days. Secrets `SUPABASE_URL` + `SUPABASE_SECRET_KEY` set with `gh secret set -f scraper/.env`. First run: green in 2 min 10 s, 1,090 menu items. 30 tests.
 - 2026-11-29: Batch-sized labels fixed (`scraper/src/portion.ts`, migration `0002_dish_portions.sql`). Each dish has `nutrition_status` ok / scaled / estimated / suspect, plus `portion_label`, `portion_grams` and `batch_grams`. `npm run backfill-portions [-- --apply]` re-checks stored dishes: 16 fixed, 0 dishes over 1,500 kcal left. The scraper also tells "closed" (break) from "broken", and takes an optional date (`npm run scrape -- 2026-11-30`). 47 tests.
 - 2026-11-29: Nightly job moved to the evening (23:00 UTC = 5 PM CST / 6 PM CDT), scraping **today + tomorrow** by default. GitHub run: green in 2 min 14 s, 117 requests. Nov 29 was saved as closed (break), Nov 30 with 1,103 items. 48 tests.
+- 2026-11-30: First app screen: **Menus** tab (Today/Tomorrow → hall → meal → dishes grouped by station, with portion, calories and macros, diet badges, meal hours, estimates labeled, allergy note). Reads Supabase with the publishable key (a write with it gets 401, as intended). Placeholder **Today** tab. Expo demo screens and web-only files removed. Logic in `mobile/src/lib/` with 17 vitest tests. Tried on my Android phone in Expo Go: works.
 
 ## UIUC data sources
 **1. Menus + hours: `web.housing.illinois.edu/diningmenus`** (UIUC's own site, JSON API)
@@ -38,16 +39,22 @@
 **What we actually use (2026-11-10):** NetNutrition (source 2) for everything: halls, stations, meals, items, allergen and diet tags, serving sizes and nutrition. The UIUC page (source 1) is used only for the hours table. Source 1's menu API returns an empty response to non-browser clients, and we don't fake a browser (see Decisions). Nutrition labels are cached by item name + serving size, so repeat items cost no requests.
 
 ## Next
-1. App: browse today's menu by hall. Show estimated portions as "≈ … · estimated".
-2. App: profile onboarding (sex, age, height, weight, activity, optional body fat %, goal + rate, dietary restrictions and allergies), then calorie and macro targets (see Decisions), with unit tests. Let the user override the targets, for example by typing in their own maintenance calories.
-3. App: daily recommender, split per meal ("Lunch at ISR: 1.5 servings grilled chicken, 1 cup rice, ~45g protein"). Picks the open hall that best hits the targets. If several are close, show them as options to choose from. Portions in servings, not grams. Respects dietary restrictions. Prefers exactly-labeled dishes over `estimated` ones when close, and never uses `suspect`. Users can change an estimated portion ("this pizza is cut into 10"): nutrition = per-gram density × new grams, saved per user. Unit tests.
-4. App: enter meal plan by hand (swipes and dining dollars left), then budget-aware suggestions.
-5. Later: "I'm at this hall no matter what, what do I eat?" mode. The user picks the hall and the app gives the best meal there.
-6. Later: off-plan logging. The user logs what they actually ate when they didn't follow the plan, and it counts toward the day's calories and macros (the remaining meals adjust).
-7. Later: learn real maintenance over time from "I ate this" logs plus weekly weigh-ins, like MacroFactor.
-8. Later: health guardrails (calorie floor, no extreme deficits, no shame-based wording).
-9. Later: pick the final app name, then rename the app, repo and store listing. EatSmart is a placeholder, and UIUC's own nutrition site is already called "EatSmart", so we can't keep it.
-10. Later: legal considerations. It's a health-related app, so think about protection if the advice or data is wrong (e.g. bad nutrition numbers, allergy mistakes). Exactly what to add is still to be decided.
+1. App design pass: the UI is bland (all black and white). Give it a real visual identity before adding more screens: color palette, typography, food-friendly cards, macro visuals, icons. Do it now, so later screens are built in the new style.
+2. Scraper: save each dish's **ingredients** (already on the label page) and derive meat tags (beef, pork, chicken, turkey, lamb, fish, shellfish). UIUC only tags Pork, Fish, Shellfish, Gelatin and Alcohol, never beef or chicken. "Grilled Balsamic Flank Steak" and "Chimichurri Beef" carry no beef tag, and "Chili" or "Taco Meat" don't say beef in the name. Ingredients are the reliable signal. Needs a one-time re-fetch of ~600 labels (~10 min, polite).
+3. App: profile onboarding (sex, age, height, weight, activity, optional body fat %, goal + rate, which meals I eat at a dining hall), then calorie and macro targets (see Decisions), with unit tests. Let the user override the targets, for example by typing in their own maintenance calories. Saved on the phone (no sign-in yet). **Dietary restrictions**, each one a separate choice:
+   - Diet: none / vegetarian / vegan / Jain
+   - Religious: halal / kosher
+   - **Meats I don't eat** (for non-vegetarians): beef, pork, chicken, turkey, lamb, fish, shellfish. E.g. "I eat meat but no beef".
+   - Allergies: the UIUC allergen list (milk, eggs, peanuts, tree nuts, soy, wheat/gluten, sesame, fish, shellfish, coconut, corn, sulfites, MSG, red dye, gelatin, alcohol).
+   - Show a clear note: "Based on UIUC's labels. For a severe allergy, always check with dining staff."
+4. App: daily recommender, split per meal ("Lunch at ISR: 1.5 servings grilled chicken, 1 cup rice, ~45g protein"). Picks the open hall that best hits the targets. If several are close, show them as options to choose from. Portions in servings, not grams. Respects dietary restrictions. Prefers exactly-labeled dishes over `estimated` ones when close, and never uses `suspect`. Users can change an estimated portion ("this pizza is cut into 10"): nutrition = per-gram density × new grams, saved per user. Unit tests.
+5. App: enter meal plan by hand (swipes and dining dollars left), then budget-aware suggestions.
+6. Later: "I'm at this hall no matter what, what do I eat?" mode. The user picks the hall and the app gives the best meal there.
+7. Later: off-plan logging. The user logs what they actually ate when they didn't follow the plan, and it counts toward the day's calories and macros (the remaining meals adjust).
+8. Later: learn real maintenance over time from "I ate this" logs plus weekly weigh-ins, like MacroFactor.
+9. Later: health guardrails (calorie floor, no extreme deficits, no shame-based wording).
+10. Later: pick the final app name, then rename the app, repo and store listing. EatSmart is a placeholder, and UIUC's own nutrition site is already called "EatSmart", so we can't keep it.
+11. Later: legal considerations. It's a health-related app, so think about protection if the advice or data is wrong (e.g. bad nutrition numbers, allergy mistakes). Exactly what to add is still to be decided.
 
 ## Decisions
 - 2026-11-10: **Expo (React Native + TypeScript)** for the app. One codebase for Android and iOS, I can test on my Android phone with Expo Go, and EAS can build for both stores without a Mac. *Alternatives:* Flutter (would mean learning Dart), native Kotlin and Swift (two codebases).
@@ -105,6 +112,7 @@
 - 2026-11-10: **Parsers are pure functions tested against saved real responses** (`scraper/test/fixtures/`). If UIUC changes a page, they throw `SiteChangedError` instead of silently returning nothing.
 
 ## Problems
+- 2026-11-30: `npx expo start` failed in PowerShell: "npx.ps1 cannot be loaded because running scripts is disabled". **Why:** Windows' execution policy blocks `.ps1` scripts, and `npx` defaults to its `.ps1` shim. **Fix:** use `npx.cmd` / `npm.cmd` in PowerShell. The security setting is left as is.
 - 2026-11-10: NetNutrition returned a "Start-up Error" page to the scraper. **Why:** its old ASP.NET code crashes without an `Accept-Language` header, and it sets the session cookie on a redirect, which `fetch` drops. **Fix:** always send `Accept-Language`, and follow redirects by hand while keeping cookies (`scraper/src/http.ts`).
 - 2026-11-10: UIUC's menu JSON API (source 1) returns an empty 200 unless the User-Agent looks like a browser. **Why:** it filters out non-browser clients. **Fix:** we don't spoof. NetNutrition has the same menus, so we use it as the only menu source.
 - 2026-11-10: A few items (1–3 a day, e.g. "Danish Assorted Alpha 2oz", "Ramen Soup Bar") have a nutrition label with no calories. **Why:** missing data on UIUC's side. **Fix:** saved with `nutrition: null`. On 2026-11-19 these got their own `MissingNutritionError`, so the log no longer says "site format changed?" for them. That warning is now only for real page changes.
