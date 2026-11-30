@@ -102,7 +102,27 @@ export function macroText(d: Dish): string {
     .join(' · ');
 }
 
-const DIET_BADGES = ['Vegan', 'Vegetarian', 'Halal', 'Kosher', 'Jain'] as const;
+export type Macro = 'protein' | 'carbs' | 'fat';
+
+/** The macro pills on a dish card ("30g protein"), or [] when there's no usable data. */
+export function macroPills(d: Dish): { macro: Macro; label: string }[] {
+  if (d.nutrition_status === 'suspect' || d.calories === null) return [];
+  const pills: { macro: Macro; label: string }[] = [];
+  const add = (macro: Macro, v: number | null) => {
+    if (v !== null) pills.push({ macro, label: `${round(v)}g ${macro}` });
+  };
+  add('protein', d.protein_g);
+  add('carbs', d.carbs_g);
+  add('fat', d.fat_g);
+  return pills;
+}
+
+/** "310 kcal", or null when UIUC has no usable numbers. */
+export function caloriesText(d: Dish): string | null {
+  return d.nutrition_status === 'suspect' || d.calories === null ? null : `${round(d.calories)} kcal`;
+}
+
+const DIET_BADGES =['Vegan', 'Vegetarian', 'Halal', 'Kosher', 'Jain'] as const;
 
 /** Diet tags worth showing as badges. Vegan already implies vegetarian. */
 export function dietBadges(traits: string[]): string[] {

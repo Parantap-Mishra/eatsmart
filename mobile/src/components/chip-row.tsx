@@ -1,8 +1,8 @@
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 /** A horizontal row of pill buttons with one selected (day, hall, meal pickers). */
 export function ChipRow<T extends string>({
@@ -14,6 +14,7 @@ export function ChipRow<T extends string>({
   selected: T | null;
   onSelect: (value: T) => void;
 }) {
+  const theme = useTheme();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
       {options.map((o) => {
@@ -23,12 +24,15 @@ export function ChipRow<T extends string>({
             key={o.value}
             onPress={() => onSelect(o.value)}
             accessibilityRole="button"
-            accessibilityState={{ selected: active }}>
-            <ThemedView type={active ? 'text' : 'backgroundElement'} style={styles.chip}>
-              <ThemedText type="small" themeColor={active ? 'background' : 'text'}>
-                {o.label}
-              </ThemedText>
-            </ThemedView>
+            accessibilityState={{ selected: active }}
+            style={({ pressed }) => [
+              styles.chip,
+              { backgroundColor: active ? theme.primary : theme.backgroundElement },
+              pressed && styles.pressed,
+            ]}>
+            <ThemedText type="small" themeColor={active ? 'onPrimary' : 'text'}>
+              {o.label}
+            </ThemedText>
           </Pressable>
         );
       })}
@@ -38,5 +42,6 @@ export function ChipRow<T extends string>({
 
 const styles = StyleSheet.create({
   row: { gap: Spacing.two, paddingHorizontal: Spacing.four },
-  chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: 999 },
+  chip: { paddingHorizontal: 14, paddingVertical: Spacing.two, borderRadius: Radius.pill },
+  pressed: { opacity: 0.8 },
 });

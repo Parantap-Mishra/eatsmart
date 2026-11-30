@@ -3,11 +3,13 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, V
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChipRow } from '@/components/chip-row';
+import { DishCard } from '@/components/dish-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { addDays, campusDate, campusMinutes, formatTime } from '@/lib/dates';
-import { defaultPeriod, dietBadges, HALLS, macroText, portionText, type HallId, type Section } from '@/lib/menu';
+import { defaultPeriod, HALLS, type HallId, type Section } from '@/lib/menu';
 import { fetchHallMenu } from '@/lib/menu-api';
 
 type Day = 'today' | 'tomorrow';
@@ -66,12 +68,24 @@ export default function MenusScreen() {
   const load = () => setAttempt((n) => n + 1);
 
   const current = useMemo(() => sections?.find((s) => s.period === period) ?? null, [sections, period]);
+  const theme = useTheme();
+  const hallName = HALLS.find((h) => h.id === hall)!.name;
+  const when = !current
+    ? null
+    : current.isAllDay
+      ? 'available all day'
+      : current.hours
+        ? `${formatTime(current.hours.start_time)} – ${formatTime(current.hours.end_time)}`
+        : null;
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView edges={['top']} style={styles.container}>
         <View style={styles.header}>
           <ThemedText type="subtitle">Menus</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {[hallName, current?.period, when].filter(Boolean).join(' · ')}
+          </ThemedText>
         </View>
         <View style={styles.pickers}>
           <ChipRow<Day>
@@ -90,11 +104,11 @@ export default function MenusScreen() {
 
         <ScrollView
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[theme.primary]} tintColor={theme.primary} />}>
           {error ? (
             <Message title="Couldn't load the menu" body={error} action={{ label: 'Try again', onPress: load }} />
           ) : !sections ? (
-            <ActivityIndicator style={{ marginTop: Spacing.five }} />
+            <ActivityIndicator color={theme.primary} style={{ marginTop: Spacing.five }} />
           ) : sections.length === 0 ? (
             <Message
               title="No menu"
@@ -112,31 +126,13 @@ export default function MenusScreen() {
 function SectionView({ section }: { section: Section }) {
   return (
     <View style={{ gap: Spacing.four }}>
-      <ThemedText type="small" themeColor="textSecondary">
-        {section.isAllDay
-          ? 'Available all day while the hall is open'
-          : section.hours
-            ? `${formatTime(section.hours.start_time)} – ${formatTime(section.hours.end_time)}`
-            : 'Hours not listed'}
-      </ThemedText>
       {section.stations.map((g) => (
         <View key={g.station} style={{ gap: Spacing.two }}>
-          <ThemedText type="smallBold">{g.station}</ThemedText>
+          <ThemedText type="smallBold" themeColor="textSecondary" style={styles.station}>
+            {g.station}
+          </ThemedText>
           {g.items.map((d, i) => (
-            <ThemedView key={`${d.name}-${i}`} type="backgroundElement" style={styles.card}>
-              <View style={styles.cardTop}>
-                <ThemedText style={{ flex: 1 }}>{d.name}</ThemedText>
-                {dietBadges(d.traits).map((b) => (
-                  <ThemedView key={b} type="backgroundSelected" style={styles.badge}>
-                    <ThemedText type="small">{b}</ThemedText>
-                  </ThemedView>
-                ))}
-              </View>
-              <ThemedText type="small" themeColor="textSecondary">
-                {portionText(d)}
-              </ThemedText>
-              <ThemedText type="small">{macroText(d)}</ThemedText>
-            </ThemedView>
+            <DishCard key={`${d.name}-${i}`} dish={d} />
           ))}
         </View>
       ))}
@@ -156,7 +152,7 @@ function Message({ title, body, action }: { title: string; body: string; action?
       </ThemedText>
       {action && (
         <Pressable onPress={action.onPress} accessibilityRole="button">
-          <ThemedText type="linkPrimary">{action.label}</ThemedText>
+          <ThemedText type="smallBold" themeColor="primary">{action.label}</ThemedText>
         </Pressable>
       )}
     </View>
@@ -168,8 +164,6 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: Spacing.four, paddingTop: Spacing.three },
   pickers: { gap: Spacing.two, paddingVertical: Spacing.three },
   list: { paddingHorizontal: Spacing.four, paddingBottom: BottomTabInset + Spacing.five },
-  card: { padding: Spacing.three, borderRadius: 12, gap: Spacing.one },
-  cardTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  badge: { paddingHorizontal: Spacing.two, borderRadius: 6 },
+  station: { textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 12 },
   message: { gap: Spacing.two, marginTop: Spacing.five },
 });

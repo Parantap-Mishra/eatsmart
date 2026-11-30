@@ -1,53 +1,60 @@
 /**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
+ * Design tokens: the ONLY place colors, spacing and radii are defined.
+ * Style direction "Warm" (cream + terracotta), with a warm dark mode.
+ * Screens use these names (e.g. theme.card, theme.proteinBg), never raw hex,
+ * so a re-brand or a new mode is a one-file change.
+ *
+ * Macros keep one color family each in both modes:
+ *   protein = coral, carbs = amber, fat = blue, diet tags = teal.
  */
-
-
 import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: '#4A1B0C',
+    textSecondary: '#8A6A5C',
+    background: '#FFF8F1', // page (cream)
+    backgroundElement: '#F5E6DA', // chips, quiet fills
+    backgroundSelected: '#EED6C4',
+    card: '#FFFFFF',
+    cardBorder: '#F0DDCF',
+    primary: '#C2502E', // terracotta: selected chips, links
+    onPrimary: '#FFFFFF',
+    proteinBg: '#FAECE7',
+    proteinText: '#712B13',
+    carbsBg: '#FAEEDA',
+    carbsText: '#633806',
+    fatBg: '#E6F1FB',
+    fatText: '#0C447C',
+    dietBg: '#E1F5EE',
+    dietText: '#085041',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: '#FBEDE4',
+    textSecondary: '#C9A898',
+    background: '#17100D', // warm near-black, not pure black
+    backgroundElement: '#2B1E19',
+    backgroundSelected: '#3A2922',
+    card: '#221814',
+    cardBorder: '#3A2922',
+    primary: '#E07A55', // lighter terracotta for dark backgrounds
+    onPrimary: '#2A0F06',
+    proteinBg: '#4A1B0C',
+    proteinText: '#F5C4B3',
+    carbsBg: '#412402',
+    carbsText: '#FAC775',
+    fatBg: '#042C53',
+    fatText: '#B5D4F4',
+    dietBg: '#04342C',
+    dietText: '#9FE1CB',
   },
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
 export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
-  },
+  ios: { sans: 'system-ui', serif: 'ui-serif', rounded: 'ui-rounded', mono: 'ui-monospace' },
+  default: { sans: 'normal', serif: 'serif', rounded: 'normal', mono: 'monospace' },
 });
 
 export const Spacing = {
@@ -58,6 +65,12 @@ export const Spacing = {
   four: 24,
   five: 32,
   six: 64,
+} as const;
+
+export const Radius = {
+  card: 16,
+  badge: 8,
+  pill: 999,
 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;

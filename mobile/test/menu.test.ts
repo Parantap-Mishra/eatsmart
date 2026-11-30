@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, campusDate, campusMinutes, formatTime, timeToMinutes } from '../src/lib/dates';
-import { defaultPeriod, dietBadges, groupMenu, macroText, portionText, type Dish, type MenuRow } from '../src/lib/menu';
+import { caloriesText, defaultPeriod, dietBadges, groupMenu, macroPills, macroText, portionText, type Dish, type MenuRow } from '../src/lib/menu';
 
 const dish = (name: string, extra: Partial<Dish> = {}): Dish => ({
   name, serving_size: '1 each', traits: [], calories: 100, protein_g: 10, carbs_g: 5, fat_g: 2,
@@ -63,6 +63,22 @@ describe('macroText', () => {
   it('explains missing or unusable data instead of showing 0', () => {
     expect(macroText(dish('X', { calories: null }))).toBe('No nutrition data from UIUC');
     expect(macroText(dish('X', { nutrition_status: 'suspect' }))).toBe('No nutrition data from UIUC');
+  });
+});
+
+describe('macroPills / caloriesText', () => {
+  it('builds rounded pills in protein, carbs, fat order', () => {
+    expect(macroPills(dish('X', { protein_g: 29.6, carbs_g: 1, fat_g: 21.2 }))).toEqual([
+      { macro: 'protein', label: '30g protein' },
+      { macro: 'carbs', label: '1g carbs' },
+      { macro: 'fat', label: '21g fat' },
+    ]);
+    expect(caloriesText(dish('X', { calories: 310.4 }))).toBe('310 kcal');
+  });
+  it('skips missing macros and shows nothing for unusable dishes', () => {
+    expect(macroPills(dish('X', { carbs_g: null })).map((p) => p.macro)).toEqual(['protein', 'fat']);
+    expect(macroPills(dish('X', { nutrition_status: 'suspect' }))).toEqual([]);
+    expect(caloriesText(dish('X', { calories: null }))).toBeNull();
   });
 });
 

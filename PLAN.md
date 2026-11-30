@@ -20,6 +20,7 @@
 - 2026-11-29: Batch-sized labels fixed (`scraper/src/portion.ts`, migration `0002_dish_portions.sql`). Each dish has `nutrition_status` ok / scaled / estimated / suspect, plus `portion_label`, `portion_grams` and `batch_grams`. `npm run backfill-portions [-- --apply]` re-checks stored dishes: 16 fixed, 0 dishes over 1,500 kcal left. The scraper also tells "closed" (break) from "broken", and takes an optional date (`npm run scrape -- 2026-11-30`). 47 tests.
 - 2026-11-29: Nightly job moved to the evening (23:00 UTC = 5 PM CST / 6 PM CDT), scraping **today + tomorrow** by default. GitHub run: green in 2 min 14 s, 117 requests. Nov 29 was saved as closed (break), Nov 30 with 1,103 items. 48 tests.
 - 2026-11-30: First app screen: **Menus** tab (Today/Tomorrow → hall → meal → dishes grouped by station, with portion, calories and macros, diet badges, meal hours, estimates labeled, allergy note). Reads Supabase with the publishable key (a write with it gets 401, as intended). Placeholder **Today** tab. Expo demo screens and web-only files removed. Logic in `mobile/src/lib/` with 17 vitest tests. Tried on my Android phone in Expo Go: works.
+- 2026-11-30: Design pass: style **C · Warm** (cream + terracotta), picked from 3 mockups (Fresh / Gym dark / Warm). Light and dark mode follow the phone's setting. All colors, spacing and radii are tokens in `mobile/src/constants/theme.ts`. New `DishCard` with macro pills (protein = coral, carbs = amber, fat = blue, in both modes), terracotta chips and tabs, and a context header ("ISR · Lunch · 10:30 AM – 2:00 PM"). 19 tests. Checked on my phone: "looks real good".
 
 ## UIUC data sources
 **1. Menus + hours: `web.housing.illinois.edu/diningmenus`** (UIUC's own site, JSON API)
@@ -39,9 +40,13 @@
 **What we actually use (2026-11-10):** NetNutrition (source 2) for everything: halls, stations, meals, items, allergen and diet tags, serving sizes and nutrition. The UIUC page (source 1) is used only for the hours table. Source 1's menu API returns an empty response to non-browser clients, and we don't fake a browser (see Decisions). Nutrition labels are cached by item name + serving size, so repeat items cost no requests.
 
 ## Next
-1. App design pass: the UI is bland (all black and white). Give it a real visual identity before adding more screens: color palette, typography, food-friendly cards, macro visuals, icons. Do it now, so later screens are built in the new style.
+1. Dish card tweaks (my feedback after trying the Warm design):
+   - **Pills at the bottom = macros only** (protein / carbs / fat). Move diet tags (Vegan, Vegetarian, Halal, Kosher, Jain) to the **top right** of the card, like mockup A.
+   - **Calories go under the name** (like mockup A: "Each · 310 kcal"), not on the right.
+   - **Hide confusing pan fractions.** UIUC's own serving sizes like "1/96 Slice" (Cornbread) or "1/12 Slice" (pizzas) mean "1 slice of a pan cut into 96". Show them as "1 slice (31 g)". Rule: `1/N` with N ≥ 8 plus slice/piece/square/bar → "1 <unit> (<grams> g)". Keep real measures like "1/2 Cup" as-is. This is UIUC's label, not our math, and only 4 dishes did it on 2026-11-30.
+   - **Keep the "≈ … · estimated" line** where we picked the portion ourselves (e.g. pizza 1/8, meatballs). That's needed.
 2. Scraper: save each dish's **ingredients** (already on the label page) and derive meat tags (beef, pork, chicken, turkey, lamb, fish, shellfish). UIUC only tags Pork, Fish, Shellfish, Gelatin and Alcohol, never beef or chicken. "Grilled Balsamic Flank Steak" and "Chimichurri Beef" carry no beef tag, and "Chili" or "Taco Meat" don't say beef in the name. Ingredients are the reliable signal. Needs a one-time re-fetch of ~600 labels (~10 min, polite).
-3. App: profile onboarding (sex, age, height, weight, activity, optional body fat %, goal + rate, which meals I eat at a dining hall), then calorie and macro targets (see Decisions), with unit tests. Let the user override the targets, for example by typing in their own maintenance calories. Saved on the phone (no sign-in yet). **Dietary restrictions**, each one a separate choice:
+3. App: profile onboarding (sex, age, height, weight, activity, optional body fat %, goal + rate, which meals I eat at a dining hall), then calorie and macro targets (see Decisions), with unit tests. Let the user override the targets, for example by typing in their own maintenance calories. Saved on the phone (no sign-in yet). Also a Light / Dark / System appearance switch (needs saved settings, so it lives here). **Dietary restrictions**, each one a separate choice:
    - Diet: none / vegetarian / vegan / Jain
    - Religious: halal / kosher
    - **Meats I don't eat** (for non-vegetarians): beef, pork, chicken, turkey, lamb, fish, shellfish. E.g. "I eat meat but no beef".
@@ -87,6 +92,7 @@
   - Users' food logs are kept forever, so people can see how their eating habits changed.
   - Logs must be self-contained: dish ID + servings + a copy of the calories and macros at the time eaten. They never point at `menu_items`, so deleting old menus can't break history.
   - *Alternative:* keep 60 days or everything. Storage isn't the issue (~150 KB/day), but nothing needs menus older than a week once logs are self-contained.
+- 2026-11-30: **Visual style "Warm"** (cream #FFF8F1, terracotta #C2502E, warm dark #17100D) over "Fresh" (green health app) and "Gym dark". Light and dark both follow the system setting. Design tokens live in one file, and screens never hard-code colors. Avoided UIUC orange/blue on purpose: with a name close to UIUC's own "EatSmart" site, school colors would look official (impersonation risk).
 - 2026-11-29 (replaces the 06:15 UTC plan): **Nightly scrape on GitHub Actions in the evening, for today + tomorrow.** It runs at 23:00 UTC because GitHub can start scheduled jobs 8–12 h late.
   - **Tomorrow** is the main job: it's ready before 7 AM breakfast even when the run is 12 h late.
   - **Today** is insurance: if a late run crosses midnight, its "tomorrow" skips a day, and "today" is exactly that day. When the run is on time, it also catches same-day menu changes.
