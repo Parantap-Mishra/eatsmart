@@ -61,8 +61,16 @@ describe('parseMenuItems', () => {
 });
 
 describe('parseLabel', () => {
+  it('reads the ingredient list (and "" when a label has none)', () => {
+    const ing = parseLabel(fixture('nn-label.html')).ingredients!;
+    expect(ing.startsWith('COOKED BROWN RICE (WATER, ORGANIC BROWN RICE), WATER, ORGANIC CORN')).toBe(true);
+    expect(ing.endsWith('ORGANIC BLACK PEPPER.')).toBe(true);
+    expect(ing).not.toContain('Contains:'); // the allergen line is separate
+    expect(parseLabel('<div>Nutrition Information Calories 5</div>').ingredients).toBe('');
+  });
   it('reads the Malibu Burger label', () => {
-    expect(parseLabel(fixture('nn-label.html'))).toEqual({
+    const { ingredients: _ingredients, ...numbers } = parseLabel(fixture('nn-label.html'));
+    expect(numbers).toEqual({
       servingSize: 'Patty (91g)',
       servingGrams: 91,
       calories: 170,

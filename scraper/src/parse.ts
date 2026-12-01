@@ -110,7 +110,10 @@ function num(raw: string | undefined): number | null {
 
 /** Nutrition label HTML -> numbers. */
 export function parseLabel(html: string): Nutrition {
-  const text = cheerio.load(html).text().replace(/ /g, ' ').replace(/\s+/g, ' ');
+  const $ = cheerio.load(html);
+  const clean = (s: string) => s.replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+  const text = clean($.text());
+  const ingredients = clean($('.cbo_nn_LabelIngredients').text()); // '' = label lists none
   if (!/Nutrition Information/i.test(text)) throw new SiteChangedError('nutrition label page not recognized');
   if (!/Calories\s+\d/.test(text)) throw new MissingNutritionError();
   const grab = (label: string) => new RegExp(`${label}\\s+(<?\\s*[\\d.]+|NA)`).exec(text)?.[1];
@@ -129,6 +132,7 @@ export function parseLabel(html: string): Nutrition {
     sugars: num(grab('Sugars')),
     cholesterol: num(grab('Cholesterol')),
     sodium: num(grab('Sodium')),
+    ingredients,
   };
 }
 

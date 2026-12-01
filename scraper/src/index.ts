@@ -83,7 +83,8 @@ async function main() {
     const rows = parseMenuItems((await nn('Menu/SelectMenu', { menuOid })).itemPanel ?? '');
     for (const row of rows) {
       const key = dishKey(row.name, row.servingSize);
-      let nutrition: Nutrition | null = cache[key] ?? null;
+      // Cached labels from before we saved ingredients get re-fetched once.
+      let nutrition: Nutrition | null = cache[key]?.ingredients !== undefined ? cache[key] : null;
       if (nutrition) labelsCached++;
       else {
         try {

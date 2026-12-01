@@ -22,6 +22,7 @@
 - 2026-11-30: First app screen: **Menus** tab (Today/Tomorrow → hall → meal → dishes grouped by station, with portion, calories and macros, diet badges, meal hours, estimates labeled, allergy note). Reads Supabase with the publishable key (a write with it gets 401, as intended). Placeholder **Today** tab. Expo demo screens and web-only files removed. Logic in `mobile/src/lib/` with 17 vitest tests. Tried on my Android phone in Expo Go: works.
 - 2026-11-30: Design pass: style **C · Warm** (cream + terracotta), picked from 3 mockups (Fresh / Gym dark / Warm). Light and dark mode follow the phone's setting. All colors, spacing and radii are tokens in `mobile/src/constants/theme.ts`. New `DishCard` with macro pills (protein = coral, carbs = amber, fat = blue, in both modes), terracotta chips and tabs, and a context header ("ISR · Lunch · 10:30 AM – 2:00 PM"). 19 tests. Checked on my phone: "looks real good".
 - 2026-12-01: Dish card tweaks. Diet tags moved to the top right, macro-only pills, and a "serving · kcal" line under the name. UIUC pan/pie fractions cleaned up (`cleanServing`): "Slice (1/96) (57g)", "(1/10 of Pie) Slice (130g)", "1/12 Slice (110g)" all become "1 slice (…g)". Applied to every stored serving: 37 changed, real portions like "1/2 Cup" untouched. Estimates still say "≈ … · estimated". 23 tests.
+- 2026-12-01: Ingredients + meat tags. The scraper saves each label's ingredient list (`dishes.ingredients`) and derives `meat_tags` (beef / pork / chicken / turkey / lamb / fish / shellfish, `scraper/src/meat.ts`). Migration `0003_dish_ingredients.sql`. One-time re-fetch: 560 labels, 754 requests, 12.8 min. On the Dec 1–2 menus, 384 of 386 dishes have ingredients. Hidden meat it catches: Hard Salami → beef + pork, Whole Grain Mustard Aïoli → pork (pancetta), Grillworks BBQ Sauce → fish (anchovy in Worcestershire), Tuscan Soup → pork + chicken. Vegetarian Sausage Patties and Hamburger Bun → none. 59 scraper tests.
 
 ## UIUC data sources
 **1. Menus + hours: `web.housing.illinois.edu/diningmenus`** (UIUC's own site, JSON API)
@@ -41,13 +42,14 @@
 **What we actually use (2026-11-10):** NetNutrition (source 2) for everything: halls, stations, meals, items, allergen and diet tags, serving sizes and nutrition. The UIUC page (source 1) is used only for the hours table. Source 1's menu API returns an empty response to non-browser clients, and we don't fake a browser (see Decisions). Nutrition labels are cached by item name + serving size, so repeat items cost no requests.
 
 ## Next
-1. Scraper: save each dish's **ingredients** (already on the label page) and derive meat tags (beef, pork, chicken, turkey, lamb, fish, shellfish). UIUC only tags Pork, Fish, Shellfish, Gelatin and Alcohol, never beef or chicken. "Grilled Balsamic Flank Steak" and "Chimichurri Beef" carry no beef tag, and "Chili" or "Taco Meat" don't say beef in the name. Ingredients are the reliable signal. Needs a one-time re-fetch of ~600 labels (~10 min, polite).
+1. App: show meat on dish cards. A quiet muted label in the card's top right, next to the diet tags, e.g. "Beef · Pork" (from `dishes.meat_tags`), so no-pork / halal / no-beef eaters can scan the menu before a profile exists. Not another row of colored pills. Extend the allergy note: "Meat and allergen info comes from UIUC's labels. For strict dietary, religious or allergy needs, check with dining staff."
 2. App: profile onboarding (sex, age, height, weight, activity, optional body fat %, goal + rate, which meals I eat at a dining hall), then calorie and macro targets (see Decisions), with unit tests. Let the user override the targets, for example by typing in their own maintenance calories. Saved on the phone (no sign-in yet). Also a Light / Dark / System appearance switch (needs saved settings, so it lives here). **Dietary restrictions**, each one a separate choice:
    - Diet: none / vegetarian / vegan / Jain
    - Religious: halal / kosher
    - **Meats I don't eat** (for non-vegetarians): beef, pork, chicken, turkey, lamb, fish, shellfish. E.g. "I eat meat but no beef".
    - Allergies: the UIUC allergen list (milk, eggs, peanuts, tree nuts, soy, wheat/gluten, sesame, fish, shellfish, coconut, corn, sulfites, MSG, red dye, gelatin, alcohol).
    - Show a clear note: "Based on UIUC's labels. For a severe allergy, always check with dining staff."
+   - Once restrictions are set, the Menus screen gets personal: dishes that clash (e.g. beef for "no beef", milk for a milk allergy) are dimmed or hidden, with a clear "Contains beef" warning on the card.
 3. App: daily recommender, split per meal ("Lunch at ISR: 1.5 servings grilled chicken, 1 cup rice, ~45g protein"). Picks the open hall that best hits the targets. If several are close, show them as options to choose from. Portions in servings, not grams. Respects dietary restrictions. Prefers exactly-labeled dishes over `estimated` ones when close, and never uses `suspect`. Users can change an estimated portion ("this pizza is cut into 10"): nutrition = per-gram density × new grams, saved per user. Unit tests.
 4. App: enter meal plan by hand (swipes and dining dollars left), then budget-aware suggestions.
 5. Later: "I'm at this hall no matter what, what do I eat?" mode. The user picks the hall and the app gives the best meal there.
@@ -88,6 +90,11 @@
   - Users' food logs are kept forever, so people can see how their eating habits changed.
   - Logs must be self-contained: dish ID + servings + a copy of the calories and macros at the time eaten. They never point at `menu_items`, so deleting old menus can't break history.
   - *Alternative:* keep 60 days or everything. Storage isn't the issue (~150 KB/day), but nothing needs menus older than a week once logs are self-contained.
+- 2026-12-01: **Meat tags from ingredients + name + UIUC tags**, because UIUC never tags beef, chicken, turkey or lamb.
+  - **Errs on the side of tagging:** a missed "contains beef" breaks a dietary restriction, a wrong one is only annoying. Stocks and broths count (beef stock = beef).
+  - **One override:** UIUC's Vegetarian/Vegan tag means no meat, and plant-based names ("Beyond Burger", "Plant-Based Chicken Nuggets") are ignored.
+  - **Raw ingredients are stored**, so tags can be recalculated if a rule changes, without re-scraping.
+  - *Alternative:* name keywords only (misses Hard Salami, pancetta in aïoli, anchovy in BBQ sauce).
 - 2026-11-30: **Visual style "Warm"** (cream #FFF8F1, terracotta #C2502E, warm dark #17100D) over "Fresh" (green health app) and "Gym dark". Light and dark both follow the system setting. Design tokens live in one file, and screens never hard-code colors. Avoided UIUC orange/blue on purpose: with a name close to UIUC's own "EatSmart" site, school colors would look official (impersonation risk).
 - 2026-11-29 (replaces the 06:15 UTC plan): **Nightly scrape on GitHub Actions in the evening, for today + tomorrow.** It runs at 23:00 UTC because GitHub can start scheduled jobs 8–12 h late.
   - **Tomorrow** is the main job: it's ready before 7 AM breakfast even when the run is 12 h late.

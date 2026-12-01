@@ -99,6 +99,7 @@ export function scaleNutrition(label: Nutrition, portionGrams: number, batchGram
     sugars: s(label.sugars),
     cholesterol: s(label.cholesterol, 0),
     sodium: s(label.sodium, 0),
+    ingredients: label.ingredients,
   };
 }
 

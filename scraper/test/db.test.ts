@@ -83,3 +83,19 @@ describe('dish row mapping', () => {
     expect(toDishRow(burger('Grillworks', null))).toMatchObject({ serving_size: 'Each', calories: null });
   });
 });
+
+describe('ingredients and meat tags in dish rows', () => {
+  it('saves ingredients and derives meat tags (UIUC never tags beef)', () => {
+    const chili: MenuItem = {
+      name: 'Beef Chili', station: 'Soups', course: 'Soups', servingSize: '1 Cup', traits: ['Corn'],
+      nutrition: { ...nutrition, ingredients: 'GROUND BEEF, KIDNEY BEANS, TOMATOES' },
+      portion: { status: 'ok', label: null, grams: 245, batchGrams: null },
+    };
+    expect(toDishRow(chili)).toMatchObject({ ingredients: 'GROUND BEEF, KIDNEY BEANS, TOMATOES', meat_tags: ['beef'] });
+  });
+  it('still tags from the name and UIUC traits when there is no label', () => {
+    expect(toDishRow({ ...burger('Grillworks', null), name: 'Smoked Deli Ham', traits: ['Pork'] })).toMatchObject({
+      ingredients: null, meat_tags: ['pork'],
+    });
+  });
+});

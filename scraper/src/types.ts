@@ -12,6 +12,8 @@ export interface Nutrition {
   sugars: number | null; // g
   cholesterol: number | null; // mg
   sodium: number | null; // mg
+  /** Label's ingredient list. '' = label lists none; undefined = cached before we saved ingredients (re-fetch). */
+  ingredients?: string;
 }
 
 export interface MenuItem {

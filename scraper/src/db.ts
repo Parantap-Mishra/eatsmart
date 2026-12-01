@@ -3,6 +3,7 @@
  * security), so this only ever runs in the scraper, never in the app.
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { meatTags, type Meat } from './meat.js';
 import { dishKey } from './shape.js';
 import type { DayMenu, MenuItem, Nutrition } from './types.js';
 
@@ -37,12 +38,17 @@ export interface DishRow {
   portion_label: string | null;
   portion_grams: number | null;
   batch_grams: number | null;
+  ingredients: string | null; // null = not fetched; '' = label lists none
+  meat_tags: Meat[];
 }
 
 export function toDishRow(item: MenuItem): DishRow {
   const n = item.nutrition;
   const p = item.portion;
+  const ingredients = n?.ingredients ?? null;
   return {
+    ingredients,
+    meat_tags: meatTags(item.name, ingredients, item.traits),
     nutrition_status: p?.status ?? 'ok',
     portion_label: p?.label ?? null,
     portion_grams: p?.grams ?? null,
@@ -79,6 +85,7 @@ export function fromDishRow(r: DishRow): Nutrition {
     sugars: num(r.sugars_g),
     cholesterol: num(r.cholesterol_mg),
     sodium: num(r.sodium_mg),
+    ingredients: r.ingredients ?? undefined,
   };
 }
 
@@ -137,12 +144,15 @@ export function buildRows(day: DayMenu) {
  * Every dish we already know, so the scraper skips fetching their labels.
  * Only 'ok' dishes: their stored numbers ARE the raw label. Re-portioned
  * dishes store per-portion numbers, so their (few) labels get re-fetched.
+ * Dishes saved before we stored ingredients (ingredients is null) are left
+ * out too, so their labels get re-fetched once.
  */
 export async function loadKnownNutrition(db: SupabaseClient): Promise<Record<string, Nutrition>> {
   const out: Record<string, Nutrition> = {};
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db.from('dishes').select('*')
-      .not('calories', 'is', null).eq('nutrition_status', 'ok').range(from, from + 999);
+      .not('calories', 'is', null).eq('nutrition_status', 'ok').not('ingredients', 'is', null)
+      .range(from, from + 999);
     if (error) throw new Error(`Supabase: reading dishes failed: ${error.message}`);
     for (const r of data as DishRow[]) out[r.key] = fromDishRow(r);
     if (data.length < 1000) return out;
