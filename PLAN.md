@@ -21,6 +21,7 @@
 - 2026-11-29: Nightly job moved to the evening (23:00 UTC = 5 PM CST / 6 PM CDT), scraping **today + tomorrow** by default. GitHub run: green in 2 min 14 s, 117 requests. Nov 29 was saved as closed (break), Nov 30 with 1,103 items. 48 tests.
 - 2026-11-30: First app screen: **Menus** tab (Today/Tomorrow → hall → meal → dishes grouped by station, with portion, calories and macros, diet badges, meal hours, estimates labeled, allergy note). Reads Supabase with the publishable key (a write with it gets 401, as intended). Placeholder **Today** tab. Expo demo screens and web-only files removed. Logic in `mobile/src/lib/` with 17 vitest tests. Tried on my Android phone in Expo Go: works.
 - 2026-11-30: Design pass: style **C · Warm** (cream + terracotta), picked from 3 mockups (Fresh / Gym dark / Warm). Light and dark mode follow the phone's setting. All colors, spacing and radii are tokens in `mobile/src/constants/theme.ts`. New `DishCard` with macro pills (protein = coral, carbs = amber, fat = blue, in both modes), terracotta chips and tabs, and a context header ("ISR · Lunch · 10:30 AM – 2:00 PM"). 19 tests. Checked on my phone: "looks real good".
+- 2026-12-01: Dish card tweaks. Diet tags moved to the top right, macro-only pills, and a "serving · kcal" line under the name. UIUC pan/pie fractions cleaned up (`cleanServing`): "Slice (1/96) (57g)", "(1/10 of Pie) Slice (130g)", "1/12 Slice (110g)" all become "1 slice (…g)". Applied to every stored serving: 37 changed, real portions like "1/2 Cup" untouched. Estimates still say "≈ … · estimated". 23 tests.
 
 ## UIUC data sources
 **1. Menus + hours: `web.housing.illinois.edu/diningmenus`** (UIUC's own site, JSON API)
@@ -40,26 +41,21 @@
 **What we actually use (2026-11-10):** NetNutrition (source 2) for everything: halls, stations, meals, items, allergen and diet tags, serving sizes and nutrition. The UIUC page (source 1) is used only for the hours table. Source 1's menu API returns an empty response to non-browser clients, and we don't fake a browser (see Decisions). Nutrition labels are cached by item name + serving size, so repeat items cost no requests.
 
 ## Next
-1. Dish card tweaks (my feedback after trying the Warm design):
-   - **Pills at the bottom = macros only** (protein / carbs / fat). Move diet tags (Vegan, Vegetarian, Halal, Kosher, Jain) to the **top right** of the card, like mockup A.
-   - **Calories go under the name** (like mockup A: "Each · 310 kcal"), not on the right.
-   - **Hide confusing pan fractions.** UIUC's own serving sizes like "1/96 Slice" (Cornbread) or "1/12 Slice" (pizzas) mean "1 slice of a pan cut into 96". Show them as "1 slice (31 g)". Rule: `1/N` with N ≥ 8 plus slice/piece/square/bar → "1 <unit> (<grams> g)". Keep real measures like "1/2 Cup" as-is. This is UIUC's label, not our math, and only 4 dishes did it on 2026-11-30.
-   - **Keep the "≈ … · estimated" line** where we picked the portion ourselves (e.g. pizza 1/8, meatballs). That's needed.
-2. Scraper: save each dish's **ingredients** (already on the label page) and derive meat tags (beef, pork, chicken, turkey, lamb, fish, shellfish). UIUC only tags Pork, Fish, Shellfish, Gelatin and Alcohol, never beef or chicken. "Grilled Balsamic Flank Steak" and "Chimichurri Beef" carry no beef tag, and "Chili" or "Taco Meat" don't say beef in the name. Ingredients are the reliable signal. Needs a one-time re-fetch of ~600 labels (~10 min, polite).
-3. App: profile onboarding (sex, age, height, weight, activity, optional body fat %, goal + rate, which meals I eat at a dining hall), then calorie and macro targets (see Decisions), with unit tests. Let the user override the targets, for example by typing in their own maintenance calories. Saved on the phone (no sign-in yet). Also a Light / Dark / System appearance switch (needs saved settings, so it lives here). **Dietary restrictions**, each one a separate choice:
+1. Scraper: save each dish's **ingredients** (already on the label page) and derive meat tags (beef, pork, chicken, turkey, lamb, fish, shellfish). UIUC only tags Pork, Fish, Shellfish, Gelatin and Alcohol, never beef or chicken. "Grilled Balsamic Flank Steak" and "Chimichurri Beef" carry no beef tag, and "Chili" or "Taco Meat" don't say beef in the name. Ingredients are the reliable signal. Needs a one-time re-fetch of ~600 labels (~10 min, polite).
+2. App: profile onboarding (sex, age, height, weight, activity, optional body fat %, goal + rate, which meals I eat at a dining hall), then calorie and macro targets (see Decisions), with unit tests. Let the user override the targets, for example by typing in their own maintenance calories. Saved on the phone (no sign-in yet). Also a Light / Dark / System appearance switch (needs saved settings, so it lives here). **Dietary restrictions**, each one a separate choice:
    - Diet: none / vegetarian / vegan / Jain
    - Religious: halal / kosher
    - **Meats I don't eat** (for non-vegetarians): beef, pork, chicken, turkey, lamb, fish, shellfish. E.g. "I eat meat but no beef".
    - Allergies: the UIUC allergen list (milk, eggs, peanuts, tree nuts, soy, wheat/gluten, sesame, fish, shellfish, coconut, corn, sulfites, MSG, red dye, gelatin, alcohol).
    - Show a clear note: "Based on UIUC's labels. For a severe allergy, always check with dining staff."
-4. App: daily recommender, split per meal ("Lunch at ISR: 1.5 servings grilled chicken, 1 cup rice, ~45g protein"). Picks the open hall that best hits the targets. If several are close, show them as options to choose from. Portions in servings, not grams. Respects dietary restrictions. Prefers exactly-labeled dishes over `estimated` ones when close, and never uses `suspect`. Users can change an estimated portion ("this pizza is cut into 10"): nutrition = per-gram density × new grams, saved per user. Unit tests.
-5. App: enter meal plan by hand (swipes and dining dollars left), then budget-aware suggestions.
-6. Later: "I'm at this hall no matter what, what do I eat?" mode. The user picks the hall and the app gives the best meal there.
-7. Later: off-plan logging. The user logs what they actually ate when they didn't follow the plan, and it counts toward the day's calories and macros (the remaining meals adjust).
-8. Later: learn real maintenance over time from "I ate this" logs plus weekly weigh-ins, like MacroFactor.
-9. Later: health guardrails (calorie floor, no extreme deficits, no shame-based wording).
-10. Later: pick the final app name, then rename the app, repo and store listing. EatSmart is a placeholder, and UIUC's own nutrition site is already called "EatSmart", so we can't keep it.
-11. Later: legal considerations. It's a health-related app, so think about protection if the advice or data is wrong (e.g. bad nutrition numbers, allergy mistakes). Exactly what to add is still to be decided.
+3. App: daily recommender, split per meal ("Lunch at ISR: 1.5 servings grilled chicken, 1 cup rice, ~45g protein"). Picks the open hall that best hits the targets. If several are close, show them as options to choose from. Portions in servings, not grams. Respects dietary restrictions. Prefers exactly-labeled dishes over `estimated` ones when close, and never uses `suspect`. Users can change an estimated portion ("this pizza is cut into 10"): nutrition = per-gram density × new grams, saved per user. Unit tests.
+4. App: enter meal plan by hand (swipes and dining dollars left), then budget-aware suggestions.
+5. Later: "I'm at this hall no matter what, what do I eat?" mode. The user picks the hall and the app gives the best meal there.
+6. Later: off-plan logging. The user logs what they actually ate when they didn't follow the plan, and it counts toward the day's calories and macros (the remaining meals adjust).
+7. Later: learn real maintenance over time from "I ate this" logs plus weekly weigh-ins, like MacroFactor.
+8. Later: health guardrails (calorie floor, no extreme deficits, no shame-based wording).
+9. Later: pick the final app name, then rename the app, repo and store listing. EatSmart is a placeholder, and UIUC's own nutrition site is already called "EatSmart", so we can't keep it.
+10. Later: legal considerations. It's a health-related app, so think about protection if the advice or data is wrong (e.g. bad nutrition numbers, allergy mistakes). Exactly what to add is still to be decided.
 
 ## Decisions
 - 2026-11-10: **Expo (React Native + TypeScript)** for the app. One codebase for Android and iOS, I can test on my Android phone with Expo Go, and EAS can build for both stores without a Mac. *Alternatives:* Flutter (would mean learning Dart), native Kotlin and Swift (two codebases).
@@ -118,6 +114,7 @@
 - 2026-11-10: **Parsers are pure functions tested against saved real responses** (`scraper/test/fixtures/`). If UIUC changes a page, they throw `SiteChangedError` instead of silently returning nothing.
 
 ## Problems
+- 2026-12-01: "Cream Cheese Brownie" still showed "Slice (1/96) (57g)" after the first fraction fix. **Why:** I'd only searched for servings *starting* with "1/" (found 4), but UIUC also writes "Slice (1/96)", "Bar (1/96)" and "(1/10 of Pie) Slice": 37 in total. **Fix:** the rule now matches the meaning (a slice/bar/piece word + a 1/8-or-smaller fraction anywhere in the text), and I checked it against every stored serving, with none left.
 - 2026-11-30: `npx expo start` failed in PowerShell: "npx.ps1 cannot be loaded because running scripts is disabled". **Why:** Windows' execution policy blocks `.ps1` scripts, and `npx` defaults to its `.ps1` shim. **Fix:** use `npx.cmd` / `npm.cmd` in PowerShell. The security setting is left as is.
 - 2026-11-10: NetNutrition returned a "Start-up Error" page to the scraper. **Why:** its old ASP.NET code crashes without an `Accept-Language` header, and it sets the session cookie on a redirect, which `fetch` drops. **Fix:** always send `Accept-Language`, and follow redirects by hand while keeping cookies (`scraper/src/http.ts`).
 - 2026-11-10: UIUC's menu JSON API (source 1) returns an empty 200 unless the User-Agent looks like a browser. **Why:** it filters out non-browser clients. **Fix:** we don't spoof. NetNutrition has the same menus, so we use it as the only menu source.

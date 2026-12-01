@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { caloriesText, dietBadges, macroPills, portionText, type Dish, type Macro } from '@/lib/menu';
+import { dietBadges, macroPills, servingLine, type Dish, type Macro } from '@/lib/menu';
 
 const PILL_COLORS: Record<Macro, { bg: ThemeColor; text: ThemeColor }> = {
   protein: { bg: 'proteinBg', text: 'proteinText' },
@@ -11,10 +11,14 @@ const PILL_COLORS: Record<Macro, { bg: ThemeColor; text: ThemeColor }> = {
   fat: { bg: 'fatBg', text: 'fatText' },
 };
 
-/** One dish: name + calories, portion (estimates labeled), macro pills, diet tags. */
+/**
+ * One dish:
+ *   Name ........................ [Vegan] [Halal]
+ *   Each (113g) · 310 kcal        (estimates: "≈ 1 slice (1/8 pizza) · estimated · 371 kcal")
+ *   (30g protein) (1g carbs) (21g fat)
+ */
 export function DishCard({ dish }: { dish: Dish }) {
   const theme = useTheme();
-  const kcal = caloriesText(dish);
   const pills = macroPills(dish);
   const badges = dietBadges(dish.traits);
   const estimated = dish.nutrition_status === 'estimated';
@@ -25,15 +29,21 @@ export function DishCard({ dish }: { dish: Dish }) {
         <ThemedText type="smallBold" style={styles.name}>
           {dish.name}
         </ThemedText>
-        {kcal && (
-          <ThemedText type="small" themeColor="textSecondary">
-            {kcal}
-          </ThemedText>
+        {badges.length > 0 && (
+          <View style={styles.badges}>
+            {badges.map((b) => (
+              <View key={b} style={[styles.badge, { backgroundColor: theme.dietBg }]}>
+                <ThemedText type="small" themeColor="dietText" style={styles.badgeText}>
+                  {b}
+                </ThemedText>
+              </View>
+            ))}
+          </View>
         )}
       </View>
 
       <ThemedText type="small" themeColor="textSecondary" style={estimated && styles.estimate}>
-        {portionText(dish)}
+        {servingLine(dish)}
       </ThemedText>
 
       {pills.length > 0 ? (
@@ -42,13 +52,6 @@ export function DishCard({ dish }: { dish: Dish }) {
             <View key={p.macro} style={[styles.pill, { backgroundColor: theme[PILL_COLORS[p.macro].bg] }]}>
               <ThemedText type="small" themeColor={PILL_COLORS[p.macro].text} style={styles.pillText}>
                 {p.label}
-              </ThemedText>
-            </View>
-          ))}
-          {badges.map((b) => (
-            <View key={b} style={[styles.pill, { backgroundColor: theme.dietBg }]}>
-              <ThemedText type="small" themeColor="dietText" style={styles.pillText}>
-                {b}
               </ThemedText>
             </View>
           ))}
@@ -64,8 +67,11 @@ export function DishCard({ dish }: { dish: Dish }) {
 
 const styles = StyleSheet.create({
   card: { borderRadius: Radius.card, borderWidth: StyleSheet.hairlineWidth * 2, padding: Spacing.three, gap: Spacing.one },
-  top: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
-  name: { flex: 1, fontSize: 16 },
+  top: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
+  name: { flex: 1, fontSize: 16, lineHeight: 22 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 4, maxWidth: '45%' },
+  badge: { borderRadius: Radius.badge, paddingHorizontal: 6, paddingVertical: 2 },
+  badgeText: { fontSize: 11, lineHeight: 14 },
   estimate: { fontStyle: 'italic' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: Spacing.one },
   pill: { borderRadius: Radius.pill, paddingHorizontal: 10, paddingVertical: 3 },

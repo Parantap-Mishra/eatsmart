@@ -77,18 +77,39 @@ export function groupMenu(rows: MenuRow[], hours: MealHours[]): Section[] {
   return [...sections.values()].sort((a, b) => rank(a) - rank(b) || a.period.localeCompare(b.period));
 }
 
+/**
+ * UIUC often writes a serving as a fraction of the whole pan or pie, in several
+ * shapes: "1/96 Slice (31g)", "Slice (1/96) (57g)", "Bar (1/96) (37g)",
+ * "(1/10 of Pie) Slice (130g)". They all mean "one piece"; the fraction is
+ * just how the kitchen cut it. Show "1 slice (57g)". Only when there's a
+ * slice/bar/piece AND a fraction of 1/8 or smaller; real portions like
+ * "1/2 Cup", "1/2 Sandwich" or "1/4 Slice" stay as written.
+ */
+export function cleanServing(serving: string): string {
+  const unit = /\b(slice|bar|piece|square|wedge)s?\b/i.exec(serving);
+  const fraction = /\b1\s*\/\s*(\d+)\b/.exec(serving);
+  if (!unit || !fraction || Number(fraction[1]) < 8) return serving;
+  const grams = /\((\d+(?:\.\d+)?\s*g)\)/i.exec(serving);
+  return `1 ${unit[1].toLowerCase()}${grams ? ` (${grams[1].replace(/\s+/g, '')})` : ''}`;
+}
+
 /** The portion line under a dish name. Estimates are always labeled. */
 export function portionText(d: Dish): string {
   switch (d.nutrition_status) {
     case 'estimated':
       return `${d.portion_label ?? 'portion'} · estimated`;
     case 'scaled':
-      return d.portion_label ?? d.serving_size;
+      return d.portion_label ?? cleanServing(d.serving_size);
     case 'suspect':
       return 'Portion unknown';
     default:
-      return d.serving_size;
+      return cleanServing(d.serving_size);
   }
+}
+
+/** The line under a dish name: "Each (113g) · 310 kcal", estimates labeled. */
+export function servingLine(d: Dish): string {
+  return [portionText(d), caloriesText(d)].filter(Boolean).join(' · ');
 }
 
 const round = (v: number) => Math.round(v);
