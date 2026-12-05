@@ -2,7 +2,7 @@
 import { groupMenu, type HallId, type MealHours, type MenuRow, type Section } from './menu';
 import { supabase, supabaseConfigError } from './supabase';
 
-const DISH_COLUMNS = 'name, serving_size, traits, calories, protein_g, carbs_g, fat_g, nutrition_status, portion_label';
+const DISH_COLUMNS = 'name, serving_size, traits, calories, protein_g, carbs_g, fat_g, nutrition_status, portion_label, meat_tags';
 
 export async function fetchHallMenu(date: string, hallId: HallId): Promise<Section[]> {
   if (supabaseConfigError) throw new Error(supabaseConfigError);

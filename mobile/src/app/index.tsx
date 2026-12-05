@@ -137,7 +137,8 @@ function SectionView({ section }: { section: Section }) {
         </View>
       ))}
       <ThemedText type="small" themeColor="textSecondary">
-        Nutrition from UIUC Dining labels. For a severe allergy, always check with dining staff.
+        Nutrition, meat and allergen info comes from UIUC Dining labels. For strict dietary, religious or allergy needs,
+        check with dining staff.
       </ThemedText>
     </View>
   );

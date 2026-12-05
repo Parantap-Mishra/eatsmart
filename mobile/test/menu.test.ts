@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, campusDate, campusMinutes, formatTime, timeToMinutes } from '../src/lib/dates';
 import {
-  caloriesText, cleanServing, defaultPeriod, dietBadges, groupMenu, macroPills, macroText, portionText, servingLine,
+  caloriesText, cleanServing, defaultPeriod, dietBadges, groupMenu, macroPills, macroText, meatLabel, portionText, servingLine,
   type Dish, type MenuRow,
 } from '../src/lib/menu';
 
@@ -39,7 +39,7 @@ describe('servingLine', () => {
 
 const dish = (name: string, extra: Partial<Dish> = {}): Dish => ({
   name, serving_size: '1 each', traits: [], calories: 100, protein_g: 10, carbs_g: 5, fat_g: 2,
-  nutrition_status: 'ok', portion_label: null, ...extra,
+  nutrition_status: 'ok', portion_label: null, meat_tags: [], ...extra,
 });
 const row = (period: string, station: string, d: Dish, isAllDay = false): MenuRow => ({
   period, station, course: 'Entrees', is_all_day: isAllDay, dishes: d,
@@ -149,5 +149,16 @@ describe('dates', () => {
     expect(formatTime('16:30:00')).toBe('4:30 PM');
     expect(formatTime('07:00:00')).toBe('7:00 AM');
     expect(formatTime('12:15:00')).toBe('12:15 PM');
+  });
+});
+
+describe('meatLabel', () => {
+  it('lists the meats, capitalized, in a fixed order', () => {
+    // Real: Hard Salami -> beef + pork; Tuscan Soup -> pork + chicken
+    expect(meatLabel(dish('Hard Salami', { meat_tags: ['beef', 'pork'] }))).toBe('Beef · Pork');
+    expect(meatLabel(dish('Tuscan Soup', { meat_tags: ['pork', 'chicken'] }))).toBe('Pork · Chicken');
+  });
+  it('shows nothing for meat-free dishes', () => {
+    expect(meatLabel(dish('Herb Roasted Cauliflower'))).toBeNull();
   });
 });

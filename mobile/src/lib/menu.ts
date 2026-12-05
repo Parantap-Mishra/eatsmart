@@ -25,6 +25,8 @@ export interface Dish {
   fat_g: number | null;
   nutrition_status: NutritionStatus;
   portion_label: string | null;
+  /** Meats found in the dish (scraper/src/meat.ts): beef, pork, chicken, turkey, lamb, fish, shellfish. */
+  meat_tags: string[];
 }
 
 /** One row of `menu_items` joined with its dish. */
@@ -143,7 +145,14 @@ export function caloriesText(d: Dish): string | null {
   return d.nutrition_status === 'suspect' || d.calories === null ? null : `${round(d.calories)} kcal`;
 }
 
-const DIET_BADGES =['Vegan', 'Vegetarian', 'Halal', 'Kosher', 'Jain'] as const;
+/** "Beef · Pork" for the card's top right, or null for meat-free dishes. */
+export function meatLabel(d: Dish): string | null {
+  const tags = d.meat_tags ?? [];
+  if (!tags.length) return null;
+  return tags.map((t) => t.charAt(0).toUpperCase() + t.slice(1)).join(' · ');
+}
+
+const DIET_BADGES = ['Vegan', 'Vegetarian', 'Halal', 'Kosher', 'Jain'] as const;
 
 /** Diet tags worth showing as badges. Vegan already implies vegetarian. */
 export function dietBadges(traits: string[]): string[] {
