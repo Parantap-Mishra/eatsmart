@@ -1,23 +1,42 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useColorScheme } from 'react-native';
+import { View } from 'react-native';
 
 import AppTabs from '@/components/app-tabs';
+import { Onboarding } from '@/components/onboarding';
 import { Colors } from '@/constants/theme';
+import { ProfileProvider, useProfile } from '@/hooks/profile-context';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 
-/** Follows the phone's light/dark setting. Navigation colors come from our tokens. */
+/** Loads the saved profile first: no profile (or "Edit profile") shows onboarding, otherwise the tabs. */
 export default function RootLayout() {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  return (
+    <ProfileProvider>
+      <Root />
+    </ProfileProvider>
+  );
+}
+
+function Root() {
+  const scheme = useColorScheme(); // profile's Light/Dark/System choice
+  const { status, editing } = useProfile();
   const c = Colors[scheme];
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme = {
     ...base,
     colors: { ...base.colors, primary: c.primary, background: c.background, card: c.background, text: c.text, border: c.cardBorder },
   };
+
   return (
     <ThemeProvider value={navTheme}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <AppTabs />
+      {status === 'loading' ? (
+        <View style={{ flex: 1, backgroundColor: c.background }} />
+      ) : status === 'none' || editing ? (
+        <Onboarding />
+      ) : (
+        <AppTabs />
+      )}
     </ThemeProvider>
   );
 }

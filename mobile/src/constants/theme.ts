@@ -28,6 +28,10 @@ export const Colors = {
     fatText: '#0C447C',
     dietBg: '#E1F5EE',
     dietText: '#085041',
+    danger: '#A32D2D', // validation errors
+    dangerBg: '#FCEBEB',
+    warningBg: '#FAEEDA', // gentle warnings (e.g. a very fast goal rate)
+    warningText: '#633806',
   },
   dark: {
     text: '#FBEDE4',
@@ -47,6 +51,10 @@ export const Colors = {
     fatText: '#B5D4F4',
     dietBg: '#04342C',
     dietText: '#9FE1CB',
+    danger: '#F09595',
+    dangerBg: '#501313',
+    warningBg: '#412402',
+    warningText: '#FAC775',
   },
 } as const;
 

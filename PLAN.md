@@ -24,6 +24,13 @@
 - 2026-12-01: Dish card tweaks. Diet tags moved to the top right, macro-only pills, and a "serving · kcal" line under the name. UIUC pan/pie fractions cleaned up (`cleanServing`): "Slice (1/96) (57g)", "(1/10 of Pie) Slice (130g)", "1/12 Slice (110g)" all become "1 slice (…g)". Applied to every stored serving: 37 changed, real portions like "1/2 Cup" untouched. Estimates still say "≈ … · estimated". 23 tests.
 - 2026-12-01: Ingredients + meat tags. The scraper saves each label's ingredient list (`dishes.ingredients`) and derives `meat_tags` (beef / pork / chicken / turkey / lamb / fish / shellfish, `scraper/src/meat.ts`). Migration `0003_dish_ingredients.sql`. One-time re-fetch: 560 labels, 754 requests, 12.8 min. On the Dec 1–2 menus, 384 of 386 dishes have ingredients. Hidden meat it catches: Hard Salami → beef + pork, Whole Grain Mustard Aïoli → pork (pancetta), Grillworks BBQ Sauce → fish (anchovy in Worcestershire), Tuscan Soup → pork + chicken. Vegetarian Sausage Patties and Hamburger Bun → none. 59 scraper tests.
 - 2026-12-04: Meat on dish cards: a muted "Beef · Pork" label in the top right after the diet tags (`meatLabel`, from `dishes.meat_tags`). The bottom note now covers meat: "Nutrition, meat and allergen info comes from UIUC Dining labels. For strict dietary, religious or allergy needs, check with dining staff." 25 app tests. Checked on my phone: looks right.
+- 2026-12-06: Profile + targets.
+  - **6-step onboarding** on first launch: welcome, about you (lb·ft / kg·cm switch that converts what's typed), activity, goal + rate, what you eat (diet, meats I don't eat, halal/kosher, allergies), meals at a hall.
+  - **Targets screen** shows the math ("How we got this") plus "I know my maintenance" with explicit Use my number / Change / Use the estimate.
+  - **Profile tab:** targets, details, Edit profile, Appearance (System / Light / Dark), Units, Start over.
+  - Saved on the phone with `expo-sqlite/kv-store`, shared app-wide through a React context (`hooks/profile-context.tsx`).
+  - Math in `lib/targets.ts`, input parsing in `lib/onboarding-form.ts`. 54 app tests, including the mockup example: 2,130 kcal · 154 g protein · 246 g carbs · 59 g fat.
+  - Tried on my phone: works.
 
 ## UIUC data sources
 **1. Menus + hours: `web.housing.illinois.edu/diningmenus`** (UIUC's own site, JSON API)
@@ -43,13 +50,11 @@
 **What we actually use (2026-11-10):** NetNutrition (source 2) for everything: halls, stations, meals, items, allergen and diet tags, serving sizes and nutrition. The UIUC page (source 1) is used only for the hours table. Source 1's menu API returns an empty response to non-browser clients, and we don't fake a browser (see Decisions). Nutrition labels are cached by item name + serving size, so repeat items cost no requests.
 
 ## Next
-1. App: profile onboarding (sex, age, height, weight, activity, optional body fat %, goal + rate, which meals I eat at a dining hall), then calorie and macro targets (see Decisions), with unit tests. Let the user override the targets, for example by typing in their own maintenance calories. Saved on the phone (no sign-in yet). Also a Light / Dark / System appearance switch (needs saved settings, so it lives here). **Dietary restrictions**, each one a separate choice:
-   - Diet: none / vegetarian / vegan / Jain
-   - Religious: halal / kosher
-   - **Meats I don't eat** (for non-vegetarians): beef, pork, chicken, turkey, lamb, fish, shellfish. E.g. "I eat meat but no beef".
-   - Allergies: the UIUC allergen list (milk, eggs, peanuts, tree nuts, soy, wheat/gluten, sesame, fish, shellfish, coconut, corn, sulfites, MSG, red dye, gelatin, alcohol).
-   - Show a clear note: "Based on UIUC's labels. For a severe allergy, always check with dining staff."
-   - Once restrictions are set, the Menus screen gets personal: dishes that clash (e.g. beef for "no beef", milk for a milk allergy) are dimmed or hidden, with a clear "Contains beef" warning on the card.
+1. App: personal Menus. Use the saved restrictions on the Menus screen:
+   - Dishes that clash are dimmed (or hidden, behind a "Show all" switch), with a clear reason on the card, e.g. "Contains beef" for "no beef", "Contains milk" for a milk allergy, "Not vegetarian".
+   - Inputs: `meat_tags` (meats), UIUC traits (allergens, Vegetarian/Vegan/Halal/Kosher/Jain).
+   - Halal/kosher: only UIUC's own Halal/Kosher tags count as halal/kosher. Decide how strict "no non-halal meat" should be.
+   - Clash logic as pure functions with unit tests (the recommender reuses them).
 2. App: daily recommender, split per meal ("Lunch at ISR: 1.5 servings grilled chicken, 1 cup rice, ~45g protein"). Picks the open hall that best hits the targets. If several are close, show them as options to choose from. Portions in servings, not grams. Respects dietary restrictions. Prefers exactly-labeled dishes over `estimated` ones when close, and never uses `suspect`. Users can change an estimated portion ("this pizza is cut into 10"): nutrition = per-gram density × new grams, saved per user. Unit tests.
 3. App: enter meal plan by hand (swipes and dining dollars left), then budget-aware suggestions.
 4. Later: "I'm at this hall no matter what, what do I eat?" mode. The user picks the hall and the app gives the best meal there.
@@ -90,6 +95,13 @@
   - Users' food logs are kept forever, so people can see how their eating habits changed.
   - Logs must be self-contained: dish ID + servings + a copy of the calories and macros at the time eaten. They never point at `menu_items`, so deleting old menus can't break history.
   - *Alternative:* keep 60 days or everything. Storage isn't the issue (~150 KB/day), but nothing needs menus older than a week once logs are self-contained.
+- 2026-12-06: **Profile lives on the phone, no sign-in yet** (`expo-sqlite/kv-store`, Expo's recommended AsyncStorage replacement). Stored in metric; the lb·ft / kg·cm choice only changes display. Sign-in (Supabase Auth) comes with logging, which needs sync. *Alternative:* accounts from day one (more friction before users see any value).
+- 2026-12-06: **Goal rate = presets + custom, with messages, not blocks.**
+  - Presets: cut Gentle 0.5% / Standard 0.75% / Fast 1%, bulk Lean 0.25% / Standard 0.5% of body weight per week, shown in the user's lb or kg.
+  - Custom shows a box with the user's rate and the recommended range in their units: gray "Slower than recommended" (fine), amber "Faster than recommended" (a downside), both allowed.
+  - A hard stop only above 2%/week (red "Pick a slower rate"): almost certainly a typo or an unrealistic plan.
+  - Calorie floors belong to the later health-guardrails item.
+- 2026-12-06: **Onboarding/Profile replace the tabs at the root** (no profile, or "Edit profile", shows onboarding). Simpler than a separate route with SDK 58 native tabs, which only show declared screens.
 - 2026-12-01: **Meat tags from ingredients + name + UIUC tags**, because UIUC never tags beef, chicken, turkey or lamb.
   - **Errs on the side of tagging:** a missed "contains beef" breaks a dietary restriction, a wrong one is only annoying. Stocks and broths count (beef stock = beef).
   - **One override:** UIUC's Vegetarian/Vegan tag means no meat, and plant-based names ("Beyond Burger", "Plant-Based Chicken Nuggets") are ignored.
@@ -121,6 +133,8 @@
 - 2026-11-10: **Parsers are pure functions tested against saved real responses** (`scraper/test/fixtures/`). If UIUC changes a page, they throw `SiteChangedError` instead of silently returning nothing.
 
 ## Problems
+- 2026-12-06: "I know my maintenance" seemed broken. **Why:** a design bug. The only button, "Use the estimate instead", threw away the typed number, and the number applied silently and only within 1,000–6,000. **Fix:** an explicit "Use my number" (with a clear error for typos like 250 or 25000), then "Using your maintenance: … · Change · Use the estimate".
+- 2026-12-06: The too-fast rate error stayed on screen after typing a valid number. **Why:** it was set when tapping Next and never cleared on typing. **Fix:** the box under the field is derived from what's typed, so it updates live. Same box style for all three messages (gray / amber / red).
 - 2026-12-01: "Cream Cheese Brownie" still showed "Slice (1/96) (57g)" after the first fraction fix. **Why:** I'd only searched for servings *starting* with "1/" (found 4), but UIUC also writes "Slice (1/96)", "Bar (1/96)" and "(1/10 of Pie) Slice": 37 in total. **Fix:** the rule now matches the meaning (a slice/bar/piece word + a 1/8-or-smaller fraction anywhere in the text), and I checked it against every stored serving, with none left.
 - 2026-11-30: `npx expo start` failed in PowerShell: "npx.ps1 cannot be loaded because running scripts is disabled". **Why:** Windows' execution policy blocks `.ps1` scripts, and `npx` defaults to its `.ps1` shim. **Fix:** use `npx.cmd` / `npm.cmd` in PowerShell. The security setting is left as is.
 - 2026-11-10: NetNutrition returned a "Start-up Error" page to the scraper. **Why:** its old ASP.NET code crashes without an `Accept-Language` header, and it sets the session cookie on a redirect, which `fetch` drops. **Fix:** always send `Accept-Language`, and follow redirects by hand while keeping cookies (`scraper/src/http.ts`).
