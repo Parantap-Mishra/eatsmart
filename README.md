@@ -5,7 +5,7 @@
 A mobile app that helps UIUC students hit their nutrition goals using what's actually on the dining hall menu today and what's left on their meal plan.
 
 ## The problem
-Dining hall food plus a fixed meal plan makes it hard to hit protein and macro targets. Menus change every day, nutrition info is buried, and nobody wants to do the math between classes.
+One of the biggest issue college students have is managing a healthy diet with the dining hall food. A fixed meal plan makes it hard to hit protein and macro targets. Menus change every day, nutrition info is buried, and nobody wants to do the math between classes.
 
 ## What it will do
 - Pull daily menus and nutrition data from every UIUC dining hall
@@ -15,8 +15,8 @@ Dining hall food plus a fixed meal plan makes it hard to hit protein and macro t
 
 ## Tech stack
 - **App:** Expo / React Native, TypeScript, Expo Router (Android and iOS from one codebase)
-- **Backend (planned):** Supabase (Postgres)
-- **Data (planned):** a daily menu scraper on GitHub Actions
+- **Backend:** Supabase (Postgres)
+- **Data:** a daily menu scraper on GitHub Actions
 
 ## Running locally
 ```bash
